@@ -464,11 +464,17 @@
   <!-- Firebase + LocalStorage Fallback Module Script -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const firebaseConfig = {
+      apiKey: "AIzaSyC-vMwY26vliBv5P4uvvTV3_57ArwIHpEo",
+      authDomain: "gift-2026-9b74f.firebaseapp.com",
+      projectId: "gift-2026-9b74f",
+      storageBucket: "gift-2026-9b74f.firebasestorage.app",
+      messagingSenderId: "743528515772",
+      appId: "1:743528515772:web:9a765dc9eaf92918fb28b9"
+    };
 
     let app, auth, db, currentUser = null;
     let roomUnsubscribe = null;
@@ -558,7 +564,7 @@
     }
 
     function getRoomDocRef(roomId) {
-      return doc(db, 'artifacts', appId, 'public', 'data', 'white_elephant_rooms', roomId);
+      return doc(db, 'white_elephant_rooms', roomId.toUpperCase());
     }
 
     async function initApp() {
@@ -569,22 +575,15 @@
           currentRoomId = urlRoom.trim().toUpperCase().slice(0, 8);
         }
 
-        if (!firebaseConfig) {
-          useLocalStorage = true;
-          await subscribeToRoom(currentRoomId);
-          return;
-        }
-
         app = initializeApp(firebaseConfig);
         auth = getAuth(app);
         db = getFirestore(app);
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = cred.user;
-        } else {
+        try {
           const cred = await signInAnonymously(auth);
           currentUser = cred.user;
+        } catch (authErr) {
+          console.warn('Anonymous auth warning:', authErr);
         }
 
         await subscribeToRoom(currentRoomId);
@@ -616,7 +615,6 @@
         return;
       }
 
-      if (!currentUser) return;
       const roomRef = getRoomDocRef(currentRoomId);
       try {
         const snap = await getDoc(roomRef);
@@ -632,10 +630,17 @@
           roomData = snapshot.data();
           document.getElementById('loadingBanner').classList.add('hidden');
           renderAll();
+        } else {
+          const fallbackRoom = buildDefaultRoom(currentRoomId);
+          roomData = fallbackRoom;
+          document.getElementById('loadingBanner').classList.add('hidden');
+          renderAll();
         }
       }, (error) => {
         console.error('onSnapshot error:', error);
-        showToast('同步資料失敗，請檢查網絡', 'error');
+        showToast('雲端同步暫時未能連線，已啟用本機備援', 'error');
+        useLocalStorage = true;
+        subscribeToRoom(currentRoomId);
       });
     }
 
@@ -650,7 +655,6 @@
         return;
       }
 
-      if (!currentUser) return;
       const roomRef = getRoomDocRef(currentRoomId);
       await setDoc(roomRef, updated);
     }
@@ -785,7 +789,7 @@
       const finalColor = candidatePool[Math.floor(Math.random() * candidatePool.length)];
       let ticks = 0;
 
-      const timer = setInterval(async () => {
+      const timer = setInterval(() => {
         ticks++;
         const preview = pool[Math.floor(Math.random() * pool.length)];
         shuffleBox.style.backgroundColor = preview.hex;
@@ -798,20 +802,23 @@
           shuffleBox.style.color = finalColor.text;
           shuffleName.textContent = finalColor.name;
 
-          try {
-            const newAssignments = {
-              ...(roomData.assignments || {}),
-              [name]: { color: finalColor, pin: pin, assignedAt: Date.now() }
-            };
-            await saveRoomData({ assignments: newAssignments });
-            isPlayerDrawing = false;
-            revealSecretCard(name, finalColor);
-            showToast('專屬神秘顏色已鎖定儲存！');
-          } catch (e) {
-            isPlayerDrawing = false;
-            showPlayerState('pStateUnassigned');
-            showToast('儲存失敗，請再試一次', 'error');
-          }
+          (async () => {
+            try {
+              const newAssignments = {
+                ...(roomData.assignments || {}),
+                [name]: { color: finalColor, pin: pin, assignedAt: Date.now() }
+              };
+              await saveRoomData({ assignments: newAssignments });
+              isPlayerDrawing = false;
+              revealSecretCard(name, finalColor);
+              showToast('專屬神秘顏色已鎖定儲存！');
+            } catch (e) {
+              console.error('Save assignment error:', e);
+              isPlayerDrawing = false;
+              showPlayerState('pStateUnassigned');
+              showToast('儲存失敗，請再試一次', 'error');
+            }
+          })();
         }
       }, 75);
     };
@@ -1184,7 +1191,7 @@
 
       if (useLocalStorage) {
         writeLocalRoom(newCode, newRoom);
-      } else if (currentUser) {
+      } else {
         const roomRef = getRoomDocRef(newCode);
         await setDoc(roomRef, newRoom);
       }
