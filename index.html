@@ -133,17 +133,19 @@
           </div>
           <div class="text-xs text-forest/90 leading-relaxed">
             <span class="font-bold">只有主持人睇到全部結果！</span>
-            每位玩家只可以揀返自己個名，輸入個人密碼去揭曉或隨時查閱屬於你嘅神秘顏色。
+            自己輸入名字去揭曉神秘顏色；如果已經抽過，輸入同一個名同個人密碼就可以隨時返嚟查閱。
           </div>
         </div>
 
-        <!-- Step 1: Select Name -->
-        <label class="block text-xs font-bold text-sage uppercase tracking-wider mb-1.5">第一步：揀選你嘅名字</label>
+        <!-- Step 1: Enter Name -->
+        <label for="playerNameInput" class="block text-xs font-bold text-sage uppercase tracking-wider mb-1.5">第一步：輸入你嘅名字</label>
         <div class="relative mb-4">
-          <select id="playerNameSelect" onchange="onPlayerSelectChange()" class="w-full font-black text-base text-forest bg-cream border-2 border-forest/20 rounded-2xl px-4 py-3 pr-10 focus:outline-none focus:border-forest appearance-none cursor-pointer">
-            <option value="">-- 請揀你嘅名字 --</option>
-          </select>
-          <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-forest/60 pointer-events-none"></i>
+          <input type="text" id="playerNameInput" maxlength="24" oninput="onPlayerNameInputChange()" placeholder="例如：阿明 / Chloe"
+            class="w-full font-black text-base text-forest bg-cream border-2 border-forest/20 rounded-2xl px-4 py-3 pr-10 focus:outline-none focus:border-forest">
+          <button type="button" onclick="clearPlayerNameInput()" title="清除名字"
+            class="w-7 h-7 rounded-full bg-forest/10 text-forest/70 hover:bg-forest/20 flex items-center justify-center text-xs absolute right-3 top-1/2 -translate-y-1/2 transition">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
         </div>
 
         <!-- Player Action Stage -->
@@ -151,8 +153,8 @@
 
           <!-- Empty Selection -->
           <div id="pStateNone" class="text-center py-8 px-4 text-gray-400">
-            <i class="fa-regular fa-hand-point-up text-3xl mb-2 text-sage/60"></i>
-            <div class="text-sm font-bold text-gray-500">請先喺上面揀你嘅名字</div>
+            <i class="fa-regular fa-keyboard text-3xl mb-2 text-sage/60"></i>
+            <div class="text-sm font-bold text-gray-500">請先喺上面輸入你嘅名字</div>
           </div>
 
           <!-- Not Yet Drawn -> Prompt to draw + set optional PIN -->
@@ -181,7 +183,7 @@
               <div class="w-12 h-12 rounded-2xl bg-forest/10 text-forest mx-auto flex items-center justify-center text-xl mb-2.5">
                 <i class="fa-solid fa-user-lock"></i>
               </div>
-              <div class="text-base font-black text-forest">你已經分配好神秘顏色啦！</div>
+              <div class="text-base font-black text-forest">呢個名字已經分配好神秘顏色啦！</div>
               <p id="pLockedSubtitle" class="text-xs text-gray-500 mt-1 mb-4">請輸入你設定嘅 4 位個人密碼查看</p>
 
               <div id="pPinEntryWrap" class="mb-3">
@@ -193,7 +195,7 @@
                 <i class="fa-solid fa-eye"></i>
                 <span>查看我嘅神秘顏色</span>
               </button>
-              <p class="text-[11px] text-gray-400 mt-3">唔記得密碼？可以搵主持人幫你查閱或重設</p>
+              <p class="text-[11px] text-gray-400 mt-3">唔係你個名？可以改返自己個名；唔記得密碼就搵主持人幫手</p>
             </div>
           </div>
 
@@ -360,7 +362,7 @@
             <!-- Players List -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label class="text-xs font-bold text-forest">玩家名單（每行一位）</label>
+                <label class="text-xs font-bold text-forest">玩家名單（每行一位・玩家自己抽色時亦會自動加入）</label>
                 <span id="hostPlayerInputCount" class="text-[11px] text-gray-500">0 位</span>
               </div>
               <textarea id="hostPlayersInput" rows="4" class="w-full rounded-2xl border border-gray-200 bg-cream/50 px-3 py-2 text-sm focus:outline-none focus:border-forest"></textarea>
@@ -383,7 +385,7 @@
                   <i class="fa-solid fa-star text-amber-500"></i>
                   <span>點一下星星設為「必出顏色」</span>
                 </span>
-                <span id="guaranteedCountBadge" class="bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-lg shrink-0">已選 0 / 8 人</span>
+                <span id="guaranteedCountBadge" class="bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-lg shrink-0">已選 0 隻必出 / 已登記 0 人</span>
               </div>
 
               <div class="flex gap-2 mb-3">
@@ -503,7 +505,7 @@
       { name: '青綠色', hex: '#0D9488', text: '#FFFFFF' }
     ];
 
-    const DEFAULT_PLAYERS = ['小明', '阿美', 'David', '陳太', 'Jason', 'Chloe', 'Ken', 'Winnie'];
+    const DEFAULT_PLAYERS = [];
 
     let currentRoomId = 'PARTY1';
     let roomData = null;
@@ -698,24 +700,9 @@
     }
 
     function renderPlayerView() {
-      const select = document.getElementById('playerNameSelect');
-      const prevVal = select.value;
-      const players = roomData.players || [];
-
-      select.innerHTML = `<option value="">-- 請揀你嘅名字 --</option>` +
-        players.map(p => {
-          const assigned = roomData.assignments && roomData.assignments[p];
-          const badge = assigned ? '（已分配・可查閱）' : '（未抽）';
-          return `<option value="${escapeHtml(p)}">${escapeHtml(p)} ${badge}</option>`;
-        }).join('');
-
-      if (players.includes(prevVal)) {
-        select.value = prevVal;
-      }
-
       const revealedVisible = !document.getElementById('pStateRevealed').classList.contains('hidden');
       if (!isPlayerDrawing && !revealedVisible) {
-        window.onPlayerSelectChange();
+        window.onPlayerNameInputChange(true);
       }
     }
 
@@ -726,11 +713,18 @@
       document.getElementById(stateId).classList.remove('hidden');
     }
 
-    window.onPlayerSelectChange = function() {
+    window.clearPlayerNameInput = function() {
+      document.getElementById('playerNameInput').value = '';
+      window.onPlayerNameInputChange(false);
+    };
+
+    window.onPlayerNameInputChange = function(keepPinInputs = false) {
       if (!roomData) return;
-      const name = document.getElementById('playerNameSelect').value;
-      document.getElementById('newPlayerPinInput').value = '';
-      document.getElementById('unlockPlayerPinInput').value = '';
+      const name = document.getElementById('playerNameInput').value.trim();
+      if (!keepPinInputs) {
+        document.getElementById('newPlayerPinInput').value = '';
+        document.getElementById('unlockPlayerPinInput').value = '';
+      }
 
       if (!name) {
         showPlayerState('pStateNone');
@@ -752,14 +746,20 @@
 
     window.playerDrawColor = async function() {
       if (isPlayerDrawing || !roomData) return;
-      const name = document.getElementById('playerNameSelect').value;
-      if (!name) return;
+      const nameInput = document.getElementById('playerNameInput');
+      const name = nameInput.value.trim();
+      if (!name) {
+        showToast('請先輸入你嘅名字！', 'error');
+        nameInput.focus();
+        return;
+      }
+      nameInput.value = name;
 
       const pin = document.getElementById('newPlayerPinInput').value.trim();
       const assignments = roomData.assignments || {};
       if (assignments[name]) {
-        showToast('你已經抽咗顏色啦！', 'error');
-        window.onPlayerSelectChange();
+        showToast('呢個名字已經抽咗顏色啦！', 'error');
+        window.onPlayerNameInputChange(true);
         return;
       }
 
@@ -771,8 +771,9 @@
         return;
       }
 
-      const players = roomData.players || [];
-      const remainingPlayersCount = players.filter(p => !assignments[p]).length;
+      const existingPlayers = roomData.players || [];
+      const updatedPlayers = existingPlayers.includes(name) ? [...existingPlayers] : [...existingPlayers, name];
+      const remainingPlayersCount = updatedPlayers.filter(p => !assignments[p]).length;
       const guaranteedSet = new Set(roomData.guaranteedColors || []);
       const remainingGuaranteed = pool.filter(c => guaranteedSet.has(c.name));
 
@@ -808,7 +809,10 @@
                 ...(roomData.assignments || {}),
                 [name]: { color: finalColor, pin: pin, assignedAt: Date.now() }
               };
-              await saveRoomData({ assignments: newAssignments });
+              await saveRoomData({
+                players: updatedPlayers,
+                assignments: newAssignments
+              });
               isPlayerDrawing = false;
               revealSecretCard(name, finalColor);
               showToast('專屬神秘顏色已鎖定儲存！');
@@ -824,7 +828,7 @@
     };
 
     window.unlockPlayerColor = function() {
-      const name = document.getElementById('playerNameSelect').value;
+      const name = document.getElementById('playerNameInput').value.trim();
       if (!name || !roomData.assignments || !roomData.assignments[name]) return;
 
       const record = roomData.assignments[name];
@@ -850,7 +854,7 @@
 
     window.hidePlayerColor = function() {
       document.getElementById('unlockPlayerPinInput').value = '';
-      window.onPlayerSelectChange();
+      window.onPlayerNameInputChange(false);
     };
 
     // =====================================
@@ -876,15 +880,16 @@
 
       const players = roomData.players || [];
       const assignments = roomData.assignments || {};
+      const allTrackedNames = [...new Set([...players, ...Object.keys(assignments)])];
       const guaranteedSet = new Set(roomData.guaranteedColors || []);
-      const assignedCount = players.filter(p => assignments[p]).length;
-      document.getElementById('hostProgressText').textContent = `已分配 ${assignedCount} / ${players.length} 人・剩餘 ${(roomData.colorPool || []).length - assignedCount} 種顏色`;
+      const assignedCount = allTrackedNames.filter(p => assignments[p]).length;
+      document.getElementById('hostProgressText').textContent = `已分配 ${assignedCount} / ${allTrackedNames.length} 人・剩餘 ${(roomData.colorPool || []).length - assignedCount} 種顏色`;
 
       const masterList = document.getElementById('hostMasterList');
-      if (players.length === 0) {
-        masterList.innerHTML = `<div class="text-center py-6 text-xs text-gray-400">未有玩家，請喺下面設定加入名單</div>`;
+      if (allTrackedNames.length === 0) {
+        masterList.innerHTML = `<div class="text-center py-6 text-xs text-gray-400">未有玩家抽色，分享連結俾朋友輸入名字抽獎後就會喺度顯示</div>`;
       } else {
-        masterList.innerHTML = players.map(p => {
+        masterList.innerHTML = allTrackedNames.map(p => {
           const rec = assignments[p];
           if (rec) {
             const pinBadge = rec.pin ? `<span class="text-[10px] text-gray-400 ml-1"><i class="fa-solid fa-key"></i> ${escapeHtml(rec.pin)}</span>` : `<span class="text-[10px] text-gray-400 ml-1">(無密碼)</span>`;
@@ -930,15 +935,15 @@
       }
       const playersTextarea = document.getElementById('hostPlayersInput');
       if (document.activeElement !== playersTextarea) {
-        playersTextarea.value = players.join('\n');
+        playersTextarea.value = allTrackedNames.join('\n');
       }
-      document.getElementById('hostPlayerInputCount').textContent = `${players.length} 位`;
+      document.getElementById('hostPlayerInputCount').textContent = `${allTrackedNames.length} 位`;
 
       const colorPool = roomData.colorPool || DEFAULT_COLORS;
       const usedColorNames = new Set(Object.values(assignments).map(a => a.color.name));
       const guaranteedList = (roomData.guaranteedColors || []).filter(name => colorPool.some(c => c.name === name));
       document.getElementById('hostColorCount').textContent = colorPool.length;
-      document.getElementById('guaranteedCountBadge').textContent = `已選 ${guaranteedList.length} 隻必出 / 玩家共 ${players.length} 人`;
+      document.getElementById('guaranteedCountBadge').textContent = `已選 ${guaranteedList.length} 隻必出 / 已登記 ${allTrackedNames.length} 人`;
       document.getElementById('hostColorChips').innerHTML = colorPool.map(c => {
         const isUsed = usedColorNames.has(c.name);
         const isGuaranteed = guaranteedList.includes(c.name);
@@ -1006,10 +1011,6 @@
     window.saveHostPlayers = async function() {
       const raw = document.getElementById('hostPlayersInput').value;
       const parsed = [...new Set(raw.split('\n').map(s => s.trim()).filter(Boolean))];
-      if (parsed.length === 0) {
-        showToast('請至少保留一位玩家！', 'error');
-        return;
-      }
       const newAssignments = {};
       const oldAssignments = roomData.assignments || {};
       parsed.forEach(p => { if (oldAssignments[p]) newAssignments[p] = oldAssignments[p]; });
@@ -1040,14 +1041,14 @@
     window.toggleGuaranteedColor = async function(name) {
       const current = [...(roomData.guaranteedColors || [])];
       const idx = current.indexOf(name);
-      const maxPlayers = (roomData.players || []).length;
+      const maxPlayers = Math.max((roomData.players || []).length, Object.keys(roomData.assignments || {}).length);
 
       if (idx !== -1) {
         current.splice(idx, 1);
         await saveRoomData({ guaranteedColors: current });
         showToast(`已取消「${name}」的必出設定`);
       } else {
-        if (current.length >= maxPlayers) {
+        if (maxPlayers > 0 && current.length >= maxPlayers) {
           showToast(`必出顏色不可超過玩家人數（最多 ${maxPlayers} 隻）！`, 'error');
           return;
         }
@@ -1084,7 +1085,8 @@
         '一鍵全部重新洗牌？',
         `所有現有玩家嘅顏色都會重新隨機分配（100% 不重複）${hintText}，並保留大家原本嘅個人密碼。確定繼續？`,
         async () => {
-          const players = roomData.players || [];
+          const assignments = roomData.assignments || {};
+          const players = [...new Set([...(roomData.players || []), ...Object.keys(assignments)])];
           const pool = [...(roomData.colorPool || DEFAULT_COLORS)];
           if (pool.length < players.length) {
             return showToast(`顏色唔夠分！有 ${players.length} 人但只得 ${pool.length} 色`, 'error');
@@ -1110,16 +1112,15 @@
           const neededNormalCount = players.length - guaranteedPool.length;
           const finalColors = shuffleArr([...guaranteedPool, ...normalPool.slice(0, neededNormalCount)]);
 
-          const oldAssignments = roomData.assignments || {};
           const newAssignments = {};
           players.forEach((p, idx) => {
             newAssignments[p] = {
               color: finalColors[idx],
-              pin: oldAssignments[p]?.pin || '',
+              pin: assignments[p]?.pin || '',
               assignedAt: Date.now()
             };
           });
-          await saveRoomData({ assignments: newAssignments });
+          await saveRoomData({ players, assignments: newAssignments });
           showToast('已完成所有玩家無重複隨機分配！');
         }
       );
@@ -1130,8 +1131,8 @@
     };
 
     window.copyHostSummary = function() {
-      const players = roomData.players || [];
       const assignments = roomData.assignments || {};
+      const players = [...new Set([...(roomData.players || []), ...Object.keys(assignments)])];
       const lines = [
         `👑 ${roomData.title} — 主持人備份總表`,
         `房間編號：${currentRoomId}`,
