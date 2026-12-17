@@ -451,7 +451,7 @@
 
       <!-- Create new room -->
       <div class="mt-2 space-y-2.5">
-        <input type="text" id="newRoomTitleInput" placeholder="新活動名稱（例：2026 聖誕派對）" class="w-full rounded-xl border border-gray-200 bg-cream/60 px-3 py-2.5 text-xs focus:outline-none focus:border-forest">
+        <input type="text" id="newRoomTitleInput" placeholder="新活動名稱（例：2026年之交換倒數禮物 🎁）" class="w-full rounded-xl border border-gray-200 bg-cream/60 px-3 py-2.5 text-xs focus:outline-none focus:border-forest">
         <input type="tel" id="newRoomPinInput" maxlength="8" inputmode="numeric" placeholder="自訂主持人密碼（預設 8888）" class="w-full rounded-xl border border-gray-200 bg-cream/60 px-3 py-2.5 text-xs focus:outline-none focus:border-forest">
         <button onclick="createNewRoom()" class="w-full py-3 rounded-2xl bg-forest text-white font-black text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-plus-circle"></i>
@@ -461,20 +461,19 @@
     </div>
   </div>
 
-  <!-- Firebase Module Script -->
+  <!-- Firebase + LocalStorage Fallback Module Script -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // Global Environment Variables
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
     const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
 
     let app, auth, db, currentUser = null;
     let roomUnsubscribe = null;
+    let useLocalStorage = false;
 
-    // Default 20 distinct festive colors
     const DEFAULT_COLORS = [
       { name: '紅色', hex: '#D62828', text: '#FFFFFF' },
       { name: '橙色', hex: '#F77F00', text: '#FFFFFF' },
@@ -500,14 +499,47 @@
 
     const DEFAULT_PLAYERS = ['小明', '阿美', 'David', '陳太', 'Jason', 'Chloe', 'Ken', 'Winnie'];
 
-    // App State
     let currentRoomId = 'PARTY1';
     let roomData = null;
-    let currentRole = 'player'; // 'player' | 'host'
+    let currentRole = 'player';
     let isHostUnlocked = false;
     let isPlayerDrawing = false;
     let confirmCallback = null;
     let qrCodeInstance = null;
+
+    function buildDefaultRoom(roomId, title = '2026年之交換倒數禮物 🎁', pin = '8888') {
+      return {
+        roomId,
+        title,
+        hostPin: pin,
+        players: [...DEFAULT_PLAYERS],
+        colorPool: [...DEFAULT_COLORS],
+        guaranteedColors: [],
+        assignments: {},
+        updatedAt: Date.now()
+      };
+    }
+
+    function getLocalRoomKey(roomId) {
+      return `gift_exchange_room_${roomId.toUpperCase()}`;
+    }
+
+    function readLocalRoom(roomId) {
+      try {
+        const raw = localStorage.getItem(getLocalRoomKey(roomId));
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeLocalRoom(roomId, data) {
+      try {
+        localStorage.setItem(getLocalRoomKey(roomId), JSON.stringify(data));
+      } catch (e) {
+        console.error('localStorage write error:', e);
+      }
+    }
 
     function getContrastText(hex) {
       const cleanHex = hex.replace('#', '');
@@ -538,7 +570,8 @@
         }
 
         if (!firebaseConfig) {
-          showToast('系統未偵測到雲端設定', 'error');
+          useLocalStorage = true;
+          await subscribeToRoom(currentRoomId);
           return;
         }
 
@@ -556,33 +589,39 @@
 
         await subscribeToRoom(currentRoomId);
       } catch (err) {
-        console.error('Init error:', err);
-        showToast('連線失敗，請稍後再試', 'error');
+        console.warn('Falling back to localStorage mode:', err);
+        useLocalStorage = true;
+        await subscribeToRoom(currentRoomId);
       }
     }
 
     async function subscribeToRoom(roomId) {
-      if (!currentUser) return;
-      if (roomUnsubscribe) roomUnsubscribe();
+      if (roomUnsubscribe) {
+        roomUnsubscribe();
+        roomUnsubscribe = null;
+      }
 
       currentRoomId = roomId.toUpperCase();
       updateUrlWithRoom(currentRoomId);
 
+      if (useLocalStorage) {
+        let localData = readLocalRoom(currentRoomId);
+        if (!localData) {
+          localData = buildDefaultRoom(currentRoomId);
+          writeLocalRoom(currentRoomId, localData);
+        }
+        roomData = localData;
+        document.getElementById('loadingBanner').classList.add('hidden');
+        renderAll();
+        return;
+      }
+
+      if (!currentUser) return;
       const roomRef = getRoomDocRef(currentRoomId);
       try {
         const snap = await getDoc(roomRef);
         if (!snap.exists()) {
-          const initialData = {
-            roomId: currentRoomId,
-            title: '2026年之交換倒數禮物 🎁',
-            hostPin: '8888',
-            players: [...DEFAULT_PLAYERS],
-            colorPool: [...DEFAULT_COLORS],
-            guaranteedColors: [],
-            assignments: {},
-            updatedAt: Date.now()
-          };
-          await setDoc(roomRef, initialData);
+          await setDoc(roomRef, buildDefaultRoom(currentRoomId));
         }
       } catch (e) {
         console.error('Check/create room error:', e);
@@ -601,9 +640,18 @@
     }
 
     async function saveRoomData(partial) {
-      if (!currentUser || !roomData) return;
-      const roomRef = getRoomDocRef(currentRoomId);
+      if (!roomData) return;
       const updated = { ...roomData, ...partial, updatedAt: Date.now() };
+      roomData = updated;
+
+      if (useLocalStorage) {
+        writeLocalRoom(currentRoomId, updated);
+        renderAll();
+        return;
+      }
+
+      if (!currentUser) return;
+      const roomRef = getRoomDocRef(currentRoomId);
       await setDoc(roomRef, updated);
     }
 
@@ -675,6 +723,7 @@
     }
 
     window.onPlayerSelectChange = function() {
+      if (!roomData) return;
       const name = document.getElementById('playerNameSelect').value;
       document.getElementById('newPlayerPinInput').value = '';
       document.getElementById('unlockPlayerPinInput').value = '';
@@ -804,6 +853,8 @@
       const lockScreen = document.getElementById('hostLockScreen');
       const dash = document.getElementById('hostDashboard');
 
+      if (!roomData) return;
+
       if (!isHostUnlocked) {
         lockScreen.classList.remove('hidden');
         dash.classList.add('hidden');
@@ -862,13 +913,12 @@
         }).join('');
       }
 
-      // Sync settings inputs when not actively typing
       const titleInput = document.getElementById('hostEventTitleInput');
       if (document.activeElement !== titleInput) {
         titleInput.value = roomData.title || '';
       }
       const pinInput = document.getElementById('hostNewPinInput');
-      if (document.activeElement !== pinInput && !pinInput.value) {
+      if (document.activeElement !== pinInput) {
         pinInput.value = roomData.hostPin || '8888';
       }
       const playersTextarea = document.getElementById('hostPlayersInput');
@@ -900,7 +950,7 @@
     }
 
     window.unlockHostPanel = function() {
-      if (!roomData) return;
+      if (!roomData) return showToast('房間載入中，請稍等', 'error');
       const input = document.getElementById('hostPinInput').value.trim();
       if (input === (roomData.hostPin || '8888')) {
         isHostUnlocked = true;
@@ -1130,18 +1180,14 @@
       const newCode = generateRoomCode();
       const title = document.getElementById('newRoomTitleInput').value.trim() || '2026年之交換倒數禮物 🎁';
       const pin = document.getElementById('newRoomPinInput').value.trim() || '8888';
+      const newRoom = buildDefaultRoom(newCode, title, pin);
 
-      const roomRef = getRoomDocRef(newCode);
-      await setDoc(roomRef, {
-        roomId: newCode,
-        title,
-        hostPin: pin,
-        players: [...DEFAULT_PLAYERS],
-        colorPool: [...DEFAULT_COLORS],
-        guaranteedColors: [],
-        assignments: {},
-        updatedAt: Date.now()
-      });
+      if (useLocalStorage) {
+        writeLocalRoom(newCode, newRoom);
+      } else if (currentUser) {
+        const roomRef = getRoomDocRef(newCode);
+        await setDoc(roomRef, newRoom);
+      }
 
       window.closeRoomSwitchModal();
       isHostUnlocked = true;
