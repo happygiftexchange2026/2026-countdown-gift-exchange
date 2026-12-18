@@ -62,6 +62,12 @@
     .color-card-transition {
       transition: background-color 0.12s ease, color 0.12s ease, transform 0.25s ease;
     }
+
+    .no-select {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col items-center pb-14 selection:bg-forest selection:text-white">
@@ -132,8 +138,8 @@
             <i class="fa-solid fa-lock"></i>
           </div>
           <div class="text-xs text-forest/90 leading-relaxed">
-            <span class="font-bold">只有主持人睇到全部結果！</span>
-            輸入你嘅 Initial 去揭曉神秘顏色；如果已經抽過，輸入返同一個 Initial 同個人密碼就可以隨時查閱。
+            <span class="font-bold">防偷睇升級！</span>
+            抽色時<span class="font-bold text-wine">必須設定 4 位個人密碼</span>；入啱密碼後要<span class="font-bold">長按</span>先會顯示顏色，10 秒或切換畫面即會自動隱藏。
           </div>
         </div>
 
@@ -157,15 +163,16 @@
             <div class="text-sm font-bold text-gray-500">請先喺上面輸入你的Initial</div>
           </div>
 
-          <!-- Not Yet Drawn -> Prompt to draw + set optional PIN -->
+          <!-- Not Yet Drawn -> Prompt to draw + MANDATORY 4-digit PIN -->
           <div id="pStateUnassigned" class="hidden w-full animate-pop">
             <div class="bg-cream/80 border border-forest/15 rounded-2xl p-4 mb-3">
               <div class="text-xs font-bold text-forest mb-1.5 flex items-center gap-1.5">
                 <i class="fa-solid fa-key text-wine"></i>
-                設定 4 位個人密碼（防人偷睇・可選）
+                設定 4 位個人密碼（必填・防偷睇）
               </div>
-              <input type="tel" id="newPlayerPinInput" maxlength="4" inputmode="numeric" placeholder="例如：1234（留空則免密碼）"
+              <input type="tel" id="newPlayerPinInput" maxlength="4" inputmode="numeric" placeholder="必須輸入 4 位數字"
                 class="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-center text-lg font-black tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-forest/30 focus:border-forest">
+              <p class="text-[10px] text-gray-500 mt-1.5 text-center">之後想再查閱顏色，必須憑呢 4 位密碼解鎖</p>
             </div>
 
             <button onclick="playerDrawColor()" class="btn-draw-pulse w-full py-5 px-5 rounded-3xl bg-gradient-to-br from-wine to-wine-dark text-white font-black text-xl shadow-xl active:scale-95 transition flex flex-col items-center justify-center gap-1.5 border-b-4 border-black/20">
@@ -187,15 +194,16 @@
               <p id="pLockedSubtitle" class="text-xs text-gray-500 mt-1 mb-4">請輸入你設定嘅 4 位個人密碼查看</p>
 
               <div id="pPinEntryWrap" class="mb-3">
-                <input type="tel" id="unlockPlayerPinInput" maxlength="4" inputmode="numeric" placeholder="輸入 4 位個人密碼"
+                <input type="password" id="unlockPlayerPinInput" maxlength="4" inputmode="numeric" placeholder="輸入 4 位個人密碼"
                   class="w-full max-w-[200px] mx-auto block rounded-xl border-2 border-forest/20 bg-white px-3 py-2.5 text-center text-xl font-black tracking-[0.35em] focus:outline-none focus:border-forest">
               </div>
 
-              <button onclick="unlockPlayerColor()" class="w-full py-3.5 px-5 rounded-2xl bg-forest text-white font-black text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2">
-                <i class="fa-solid fa-eye"></i>
-                <span>查看我嘅神秘顏色</span>
+              <button id="unlockColorBtn" onclick="unlockPlayerColor()" class="w-full py-3.5 px-5 rounded-2xl bg-forest text-white font-black text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-unlock-keyhole"></i>
+                <span>驗證密碼查看顏色</span>
               </button>
-              <p class="text-[11px] text-gray-400 mt-3">唔係你嘅 Initial？可以改返自己嘅；唔記得密碼就搵主持人幫手</p>
+              <p id="pAttemptHint" class="hidden text-[11px] font-bold text-wine mt-2.5"></p>
+              <p class="text-[11px] text-gray-400 mt-2">連續輸錯 3 次會暫時鎖定 5 分鐘；唔記得密碼請搵主持人</p>
             </div>
           </div>
 
@@ -207,21 +215,46 @@
             </div>
           </div>
 
-          <!-- Revealed Secret Color Card -->
-          <div id="pStateRevealed" class="hidden w-full animate-pop">
-            <div id="pRevealedCard" class="w-full py-8 px-6 rounded-3xl shadow-xl flex flex-col items-center justify-center border-4 border-white relative overflow-hidden">
-              <div class="text-xs font-bold tracking-wider opacity-85 mb-1" id="pRevealedLabel">我嘅神秘顏色</div>
-              <div id="pRevealedColorName" class="text-5xl font-black tracking-wider my-2">薄荷綠</div>
-              <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-black/15 backdrop-blur-sm">
-                <i class="fa-solid fa-lock"></i>
-                <span>專屬顏色已儲存・隨時可再查</span>
+          <!-- Revealed Secret Color Card (Hold-to-Reveal + 10s Auto-Hide) -->
+          <div id="pStateRevealed" class="hidden w-full animate-pop no-select">
+            <div id="pRevealedCard"
+              onpointerdown="setRevealHold(true)"
+              onpointerup="setRevealHold(false)"
+              onpointerleave="setRevealHold(false)"
+              onpointercancel="setRevealHold(false)"
+              oncontextmenu="return false;"
+              class="w-full py-9 px-6 rounded-3xl shadow-xl flex flex-col items-center justify-center border-4 border-white relative overflow-hidden cursor-pointer select-none transition-all duration-150 bg-gray-900 text-white">
+
+              <!-- Covered Overlay (Shown by default) -->
+              <div id="pCoverOverlay" class="flex flex-col items-center justify-center text-center py-2">
+                <div class="w-14 h-14 rounded-2xl bg-white/15 flex items-center justify-center text-2xl mb-3">
+                  <i class="fa-solid fa-hand-pointer text-amber-300"></i>
+                </div>
+                <div class="text-lg font-black tracking-wide">長按呢張卡查看顏色</div>
+                <div class="text-xs text-white/75 mt-1">放手即刻自動遮返（防隔離位偷睇）</div>
+              </div>
+
+              <!-- Actual Secret Color (Only visible while holding) -->
+              <div id="pActualColorContent" class="hidden flex flex-col items-center justify-center text-center">
+                <div class="text-xs font-bold tracking-wider opacity-85 mb-1" id="pRevealedLabel">我嘅神秘顏色</div>
+                <div id="pRevealedColorName" class="text-5xl font-black tracking-wider my-2">薄荷綠</div>
+                <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-black/15 backdrop-blur-sm">
+                  <i class="fa-solid fa-lock"></i>
+                  <span>專屬顏色已鎖定</span>
+                </div>
               </div>
             </div>
 
-            <button onclick="hidePlayerColor()" class="mt-3 w-full py-3.5 px-4 rounded-2xl bg-gray-800 text-white font-bold text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2">
-              <i class="fa-solid fa-eye-slash"></i>
-              <span>立即隱藏顏色（防偷睇）</span>
-            </button>
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <div class="flex-1 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2 text-[11px] font-bold flex items-center gap-1.5">
+                <i class="fa-solid fa-stopwatch text-amber-500"></i>
+                <span id="autoHideCountdownText">10 秒後自動上鎖</span>
+              </div>
+              <button onclick="hidePlayerColor()" class="py-2.5 px-4 rounded-xl bg-gray-800 text-white font-bold text-xs shadow-md active:scale-95 transition flex items-center justify-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-eye-slash"></i>
+                <span>立即鎖返</span>
+              </button>
+            </div>
           </div>
 
         </div>
@@ -630,6 +663,9 @@
     ];
 
     const DEFAULT_PLAYERS = [];
+    const AUTO_HIDE_SECONDS = 10;
+    const MAX_PIN_ATTEMPTS = 3;
+    const LOCKOUT_DURATION_MS = 5 * 60 * 1000;
 
     let currentRoomId = 'PARTY1';
     let roomData = null;
@@ -642,8 +678,47 @@
     let confirmCallback = null;
     let qrCodeInstance = null;
 
+    let activeRevealedColor = null;
+    let autoHideTimer = null;
+    let autoHideRemaining = AUTO_HIDE_SECONDS;
+
     function normalizeInitial(val) {
       return String(val || '').trim().toUpperCase();
+    }
+
+    function getLockKey(name) {
+      return `pin_guard_${currentRoomId}_${normalizeInitial(name)}`;
+    }
+
+    function getPinGuardState(name) {
+      try {
+        const raw = localStorage.getItem(getLockKey(name));
+        if (!raw) return { attempts: 0, lockedUntil: 0 };
+        const parsed = JSON.parse(raw);
+        if (parsed.lockedUntil && Date.now() >= parsed.lockedUntil) {
+          localStorage.removeItem(getLockKey(name));
+          return { attempts: 0, lockedUntil: 0 };
+        }
+        return { attempts: parsed.attempts || 0, lockedUntil: parsed.lockedUntil || 0 };
+      } catch (e) {
+        return { attempts: 0, lockedUntil: 0 };
+      }
+    }
+
+    function setPinGuardState(name, state) {
+      try {
+        localStorage.setItem(getLockKey(name), JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function clearPinGuardState(name) {
+      try {
+        localStorage.removeItem(getLockKey(name));
+      } catch (e) {
+        // Ignore storage errors
+      }
     }
 
     function buildDefaultRoom(roomId, title = '2026年之交換倒數禮物 🎁', pin = '8888') {
@@ -782,6 +857,23 @@
       }
     }
 
+    // Privacy guard: Auto-hide when switching apps, tabs, or locking phone
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        forceAutoHideIfRevealed();
+      }
+    });
+    window.addEventListener('blur', () => {
+      forceAutoHideIfRevealed();
+    });
+
+    function forceAutoHideIfRevealed() {
+      const isRevealed = !document.getElementById('pStateRevealed').classList.contains('hidden');
+      if (isRevealed) {
+        window.hidePlayerColor(true);
+      }
+    }
+
     async function subscribeToRoom(roomId) {
       if (roomUnsubscribe) {
         roomUnsubscribe();
@@ -900,7 +992,53 @@
       document.getElementById(stateId).classList.remove('hidden');
     }
 
+    function clearAutoHideTimer() {
+      if (autoHideTimer) {
+        clearInterval(autoHideTimer);
+        autoHideTimer = null;
+      }
+    }
+
+    function startAutoHideTimer() {
+      clearAutoHideTimer();
+      autoHideRemaining = AUTO_HIDE_SECONDS;
+      const textEl = document.getElementById('autoHideCountdownText');
+      if (textEl) textEl.textContent = `${autoHideRemaining} 秒後自動上鎖`;
+
+      autoHideTimer = setInterval(() => {
+        autoHideRemaining -= 1;
+        if (autoHideRemaining <= 0) {
+          clearAutoHideTimer();
+          window.hidePlayerColor(true);
+          showToast('為保護私隱，已自動隱藏顏色');
+        } else if (textEl) {
+          textEl.textContent = `${autoHideRemaining} 秒後自動上鎖`;
+        }
+      }, 1000);
+    }
+
+    window.setRevealHold = function(isHolding) {
+      if (!activeRevealedColor) return;
+      const card = document.getElementById('pRevealedCard');
+      const cover = document.getElementById('pCoverOverlay');
+      const content = document.getElementById('pActualColorContent');
+
+      if (isHolding) {
+        card.style.backgroundColor = activeRevealedColor.hex;
+        card.style.color = activeRevealedColor.text;
+        cover.classList.add('hidden');
+        content.classList.remove('hidden');
+      } else {
+        card.style.backgroundColor = '#111827';
+        card.style.color = '#FFFFFF';
+        cover.classList.remove('hidden');
+        content.classList.add('hidden');
+      }
+    };
+
     window.clearPlayerNameInput = function() {
+      clearAutoHideTimer();
+      activeRevealedColor = null;
       document.getElementById('playerNameInput').value = '';
       lastVoterNameLoaded = '';
       selectedVotesDraft = [];
@@ -916,6 +1054,8 @@
       }
 
       if (!keepPinInputs) {
+        clearAutoHideTimer();
+        activeRevealedColor = null;
         document.getElementById('newPlayerPinInput').value = '';
         document.getElementById('unlockPlayerPinInput').value = '';
       }
@@ -934,12 +1074,38 @@
         document.getElementById('pPinEntryWrap').classList.toggle('hidden', !hasPin);
         document.getElementById('pLockedSubtitle').textContent = hasPin
           ? '請輸入你設定嘅 4 位個人密碼查看'
-          : '點擊下面按鈕即可揭曉你嘅神秘顏色';
+          : '點擊下面按鈕即可查閱（主持人已豁免密碼）';
+
+        updatePinLockUI(name);
         showPlayerState('pStateLocked');
       }
 
       renderVotingSection();
     };
+
+    function updatePinLockUI(name) {
+      const guard = getPinGuardState(name);
+      const unlockBtn = document.getElementById('unlockColorBtn');
+      const pinInput = document.getElementById('unlockPlayerPinInput');
+      const hintEl = document.getElementById('pAttemptHint');
+
+      if (guard.lockedUntil > Date.now()) {
+        const minsLeft = Math.ceil((guard.lockedUntil - Date.now()) / 60000);
+        unlockBtn.disabled = true;
+        pinInput.disabled = true;
+        hintEl.classList.remove('hidden');
+        hintEl.textContent = `輸錯密碼 3 次，已暫時鎖定（約 ${minsLeft} 分鐘後重試）`;
+      } else {
+        unlockBtn.disabled = false;
+        pinInput.disabled = false;
+        if (guard.attempts > 0) {
+          hintEl.classList.remove('hidden');
+          hintEl.textContent = `仲有 ${MAX_PIN_ATTEMPTS - guard.attempts} 次機會，輸錯 3 次將鎖定 5 分鐘`;
+        } else {
+          hintEl.classList.add('hidden');
+        }
+      }
+    }
 
     window.playerDrawColor = async function() {
       if (isPlayerDrawing || !roomData) return;
@@ -952,7 +1118,14 @@
       }
       nameInput.value = name;
 
-      const pin = document.getElementById('newPlayerPinInput').value.trim();
+      const pinInput = document.getElementById('newPlayerPinInput');
+      const pin = pinInput.value.trim();
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('請先設定 4 位數字個人密碼（防偷睇）！', 'error');
+        pinInput.focus();
+        return;
+      }
+
       const assignments = roomData.assignments || {};
       if (assignments[name]) {
         showToast('呢個 Initial 已經抽咗顏色啦！', 'error');
@@ -1026,8 +1199,9 @@
                 assignments: newAssignments
               });
               isPlayerDrawing = false;
+              clearPinGuardState(name);
               revealSecretCard(name, finalColor);
-              showToast('專屬神秘顏色已鎖定儲存！');
+              showToast('專屬神秘顏色已鎖定！請長按卡片查看');
             } catch (e) {
               console.error('Save assignment error:', e);
               isPlayerDrawing = false;
@@ -1043,30 +1217,49 @@
       const name = normalizeInitial(document.getElementById('playerNameInput').value);
       if (!name || !roomData.assignments || !roomData.assignments[name]) return;
 
+      const guard = getPinGuardState(name);
+      if (guard.lockedUntil > Date.now()) {
+        updatePinLockUI(name);
+        return showToast('輸錯密碼太多次，請稍後再試！', 'error');
+      }
+
       const record = roomData.assignments[name];
       const hasPin = Boolean(record.pin && record.pin.trim() !== '');
       if (hasPin) {
         const entered = document.getElementById('unlockPlayerPinInput').value.trim();
         if (entered !== record.pin) {
-          showToast('密碼唔啱，請再試一次！', 'error');
+          const nextAttempts = guard.attempts + 1;
+          if (nextAttempts >= MAX_PIN_ATTEMPTS) {
+            setPinGuardState(name, { attempts: nextAttempts, lockedUntil: Date.now() + LOCKOUT_DURATION_MS });
+            showToast('連續輸錯 3 次，已暫時鎖定 5 分鐘！', 'error');
+          } else {
+            setPinGuardState(name, { attempts: nextAttempts, lockedUntil: 0 });
+            showToast(`密碼唔啱！（仲有 ${MAX_PIN_ATTEMPTS - nextAttempts} 次機會）`, 'error');
+          }
+          document.getElementById('unlockPlayerPinInput').value = '';
+          updatePinLockUI(name);
           return;
         }
       }
+      clearPinGuardState(name);
       revealSecretCard(name, record.color);
     };
 
     function revealSecretCard(playerName, colorObj) {
-      const card = document.getElementById('pRevealedCard');
-      card.style.backgroundColor = colorObj.hex;
-      card.style.color = colorObj.text;
+      activeRevealedColor = colorObj;
       document.getElementById('pRevealedLabel').textContent = `${playerName} 嘅神秘顏色係`;
       document.getElementById('pRevealedColorName').textContent = colorObj.name;
+      window.setRevealHold(false);
       showPlayerState('pStateRevealed');
+      startAutoHideTimer();
     }
 
-    window.hidePlayerColor = function() {
+    window.hidePlayerColor = function(silent = false) {
+      clearAutoHideTimer();
+      activeRevealedColor = null;
       document.getElementById('unlockPlayerPinInput').value = '';
       window.onPlayerNameInputChange(false);
+      if (!silent) showToast('已隱藏顏色');
     };
 
     // =====================================
@@ -1562,6 +1755,7 @@
     };
 
     window.switchRole = function(role) {
+      forceAutoHideIfRevealed();
       currentRole = role;
       const tabPlayer = document.getElementById('tabPlayer');
       const tabHost = document.getElementById('tabHost');
@@ -1652,6 +1846,7 @@
         async () => {
           const newAssignments = { ...(roomData.assignments || {}) };
           delete newAssignments[playerName];
+          clearPinGuardState(playerName);
           await saveRoomData({ assignments: newAssignments });
           showToast(`已重設「${playerName}」`);
         }
@@ -1788,6 +1983,8 @@
       isHostUnlocked = false;
       lastVoterNameLoaded = '';
       selectedVotesDraft = [];
+      clearAutoHideTimer();
+      activeRevealedColor = null;
       document.getElementById('loadingBanner').classList.remove('hidden');
       await subscribeToRoom(code);
       showToast(`已進入房間 ${code}`);
@@ -1811,6 +2008,8 @@
       currentRole = 'host';
       lastVoterNameLoaded = '';
       selectedVotesDraft = [];
+      clearAutoHideTimer();
+      activeRevealedColor = null;
       document.getElementById('newRoomTitleInput').value = '';
       document.getElementById('newRoomPinInput').value = '';
       await subscribeToRoom(newCode);
