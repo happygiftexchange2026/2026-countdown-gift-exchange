@@ -103,11 +103,11 @@
     <div class="relative z-10 mt-4 bg-black/25 p-1 rounded-2xl flex gap-1">
       <button id="tabPlayer" onclick="switchRole('player')" class="flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 bg-cream text-forest shadow">
         <i class="fa-solid fa-user-secret"></i>
-        <span>我是玩家（睇自己）</span>
+        <span>我是玩家</span>
       </button>
       <button id="tabHost" onclick="switchRole('host')" class="flex-1 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 text-white/85 hover:text-white">
         <i class="fa-solid fa-crown text-amber-300"></i>
-        <span>主持人後台（鎖定）</span>
+        <span>主持人後台</span>
       </button>
     </div>
   </header>
@@ -149,10 +149,10 @@
         </div>
 
         <!-- Player Action Stage -->
-        <div id="playerStage" class="min-h-[200px] flex flex-col items-center justify-center">
+        <div id="playerStage" class="min-h-[180px] flex flex-col items-center justify-center">
 
           <!-- Empty Selection -->
-          <div id="pStateNone" class="text-center py-8 px-4 text-gray-400">
+          <div id="pStateNone" class="text-center py-6 px-4 text-gray-400">
             <i class="fa-regular fa-keyboard text-3xl mb-2 text-sage/60"></i>
             <div class="text-sm font-bold text-gray-500">請先喺上面輸入你嘅名字</div>
           </div>
@@ -168,7 +168,7 @@
                 class="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-center text-lg font-black tracking-[0.35em] focus:outline-none focus:ring-2 focus:ring-forest/30 focus:border-forest">
             </div>
 
-            <button onclick="playerDrawColor()" class="btn-draw-pulse w-full py-6 px-5 rounded-3xl bg-gradient-to-br from-wine to-wine-dark text-white font-black text-xl shadow-xl active:scale-95 transition flex flex-col items-center justify-center gap-1.5 border-b-4 border-black/20">
+            <button onclick="playerDrawColor()" class="btn-draw-pulse w-full py-5 px-5 rounded-3xl bg-gradient-to-br from-wine to-wine-dark text-white font-black text-xl shadow-xl active:scale-95 transition flex flex-col items-center justify-center gap-1.5 border-b-4 border-black/20">
               <i class="fa-solid fa-gift text-2xl text-amber-300"></i>
               <span>揭曉我嘅神秘顏色</span>
             </button>
@@ -227,9 +227,56 @@
         </div>
       </div>
 
+      <!-- Worst Gift Voting Card -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-wine/20">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-base font-black text-wine flex items-center gap-1.5">
+              <i class="fa-solid fa-thumbs-down"></i>
+              最差勁禮物投票（揀 2 份）
+            </h3>
+            <p class="text-[11px] text-gray-500 mt-0.5">每人可以投 2 份最伏禮物（唔俾投自己），結果由主持人公佈</p>
+          </div>
+          <span id="votingStatusBadge" class="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 shrink-0">進行中</span>
+        </div>
+
+        <div id="votingClosedMsg" class="hidden text-center py-5 px-4 bg-gray-50 rounded-2xl text-xs font-bold text-gray-500">
+          <i class="fa-solid fa-lock mr-1"></i>主持人暫停咗投票，等待結果公佈
+        </div>
+
+        <div id="votingNoNameMsg" class="text-center py-5 px-4 bg-cream/60 rounded-2xl text-xs font-bold text-gray-500">
+          請先喺上面輸入你嘅名字，再投票揀 2 份最差禮物
+        </div>
+
+        <div id="votingNoOptionsMsg" class="hidden text-center py-5 px-4 bg-cream/60 rounded-2xl text-xs font-bold text-gray-500">
+          暫時未有其他已抽出嘅禮物可供投票
+        </div>
+
+        <div id="votingArea" class="hidden">
+          <div class="flex items-center justify-between text-xs font-bold text-forest mb-2">
+            <span>請揀選 2 份最差禮物：</span>
+            <span id="voteSelectionCount" class="text-wine">已揀 0 / 2 份</span>
+          </div>
+
+          <div id="voteOptionsGrid" class="grid grid-cols-2 gap-2 mb-3">
+            <!-- Dynamically populated -->
+          </div>
+
+          <button id="submitVoteBtn" onclick="submitPlayerVote()"
+            class="w-full py-3.5 px-5 rounded-2xl bg-wine text-white font-black text-sm shadow-md active:scale-95 transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-check-to-slot"></i>
+            <span id="submitVoteBtnText">提交我嘅 2 票</span>
+          </button>
+
+          <p id="mySavedVoteHint" class="hidden text-[11px] text-center text-emerald-700 font-bold mt-2.5">
+            <i class="fa-solid fa-circle-check mr-1"></i><span>你已投票！投票結束前都可以隨時修改</span>
+          </p>
+        </div>
+      </div>
+
       <!-- Subtle Share Hint for players -->
       <div class="text-center text-xs text-gray-500 px-4">
-        記住將呢條連結 Bookmark 啦，交換禮物前隨時可以返嚟查返自己抽中咩色！
+        記住將呢條連結 Bookmark 啦，交換禮物前隨時可以返嚟查返自己抽中咩色同投票！
       </div>
     </section>
 
@@ -268,6 +315,31 @@
           <button onclick="lockHostPanel()" class="bg-white/20 hover:bg-white/30 px-2.5 py-1 rounded-lg text-[11px] font-bold active:scale-95 transition">
             <i class="fa-solid fa-lock mr-1"></i>鎖返
           </button>
+        </div>
+
+        <!-- Worst Gift Voting Results (Host Only) -->
+        <div class="bg-white rounded-3xl p-5 shadow-sm border border-wine/20">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-black text-wine flex items-center gap-1.5">
+                <i class="fa-solid fa-ranking-star"></i>
+                最差勁禮物投票結果（Top 2）
+              </h3>
+              <p id="hostVoteProgressText" class="text-[11px] text-gray-500 mt-0.5">已有 0 人投票</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="toggleVotingOpen()" id="hostToggleVoteBtn" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-forest text-white active:scale-95 transition">
+                暫停投票
+              </button>
+              <button onclick="openResetVotesModal()" title="清空所有投票" class="w-8 h-8 rounded-xl bg-wine/10 text-wine text-xs flex items-center justify-center active:scale-95 transition">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="hostVoteResultsList" class="space-y-2">
+            <!-- Dynamically populated -->
+          </div>
         </div>
 
         <!-- Share Card -->
@@ -413,6 +485,27 @@
     </div>
   </div>
 
+  <!-- Host Assign Color Modal -->
+  <div id="assignColorModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h4 class="text-base font-black text-forest">指定玩家顏色</h4>
+          <p id="assignModalPlayerName" class="text-xs text-gray-500 font-bold">玩家：---</p>
+        </div>
+        <button onclick="closeAssignColorModal()" class="w-8 h-8 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <label class="block text-xs font-bold text-gray-600 mb-1.5">揀選顏色：</label>
+      <select id="assignColorSelect" class="w-full rounded-xl border-2 border-forest/20 bg-cream/60 px-3 py-2.5 text-sm font-bold text-forest mb-4 focus:outline-none focus:border-forest"></select>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="clearAssignedColorForPlayer()" class="py-3 rounded-2xl bg-gray-100 text-gray-700 font-bold text-xs active:scale-95 transition">清除指定</button>
+        <button onclick="confirmAssignColorForPlayer()" class="py-3 rounded-2xl bg-forest text-white font-bold text-xs shadow-md active:scale-95 transition">確定指派</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom Confirm Modal -->
   <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-4">
     <div class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center animate-pop">
@@ -512,6 +605,9 @@
     let currentRole = 'player';
     let isHostUnlocked = false;
     let isPlayerDrawing = false;
+    let assigningPlayerName = '';
+    let selectedVotesDraft = [];
+    let lastVoterNameLoaded = '';
     let confirmCallback = null;
     let qrCodeInstance = null;
 
@@ -523,7 +619,10 @@
         players: [...DEFAULT_PLAYERS],
         colorPool: [...DEFAULT_COLORS],
         guaranteedColors: [],
+        reservedColors: {},
         assignments: {},
+        votingOpen: true,
+        worstGiftVotes: {},
         updatedAt: Date.now()
       };
     }
@@ -696,6 +795,7 @@
       }
 
       renderPlayerView();
+      renderVotingSection();
       renderHostView();
     }
 
@@ -715,6 +815,8 @@
 
     window.clearPlayerNameInput = function() {
       document.getElementById('playerNameInput').value = '';
+      lastVoterNameLoaded = '';
+      selectedVotesDraft = [];
       window.onPlayerNameInputChange(false);
     };
 
@@ -728,6 +830,7 @@
 
       if (!name) {
         showPlayerState('pStateNone');
+        renderVotingSection();
         return;
       }
 
@@ -742,6 +845,8 @@
           : '點擊下面按鈕即可揭曉你嘅神秘顏色';
         showPlayerState('pStateLocked');
       }
+
+      renderVotingSection();
     };
 
     window.playerDrawColor = async function() {
@@ -763,10 +868,15 @@
         return;
       }
 
-      const usedNames = new Set(Object.values(assignments).map(a => a.color.name));
-      const pool = (roomData.colorPool || DEFAULT_COLORS).filter(c => !usedNames.has(c.name));
+      const fullPool = roomData.colorPool || DEFAULT_COLORS;
+      const reservedMap = roomData.reservedColors || {};
+      const reservedColorName = reservedMap[name];
+      const reservedColorObj = reservedColorName ? fullPool.find(c => c.name === reservedColorName) : null;
 
-      if (pool.length === 0) {
+      const usedNames = new Set(Object.values(assignments).map(a => a.color.name));
+      const pool = fullPool.filter(c => !usedNames.has(c.name));
+
+      if (!reservedColorObj && pool.length === 0) {
         showToast('所有顏色已經抽晒！請通知主持人加色', 'error');
         return;
       }
@@ -787,12 +897,13 @@
 
       const shuffleBox = document.getElementById('pShuffleBox');
       const shuffleName = document.getElementById('pShuffleColorName');
-      const finalColor = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+      const animationPool = pool.length > 0 ? pool : fullPool;
+      const finalColor = reservedColorObj || candidatePool[Math.floor(Math.random() * candidatePool.length)];
       let ticks = 0;
 
       const timer = setInterval(() => {
         ticks++;
-        const preview = pool[Math.floor(Math.random() * pool.length)];
+        const preview = animationPool[Math.floor(Math.random() * animationPool.length)];
         shuffleBox.style.backgroundColor = preview.hex;
         shuffleBox.style.color = preview.text;
         shuffleName.textContent = preview.name;
@@ -809,8 +920,11 @@
                 ...(roomData.assignments || {}),
                 [name]: { color: finalColor, pin: pin, assignedAt: Date.now() }
               };
+              const newReserved = { ...(roomData.reservedColors || {}) };
+              delete newReserved[name];
               await saveRoomData({
                 players: updatedPlayers,
+                reservedColors: newReserved,
                 assignments: newAssignments
               });
               isPlayerDrawing = false;
@@ -858,6 +972,143 @@
     };
 
     // =====================================
+    // WORST GIFT VOTING LOGIC (2 VOTES EACH, NO SELF VOTE)
+    // =====================================
+    function getGiftVoteOptions(excludePlayerName = '') {
+      const assignments = roomData?.assignments || {};
+      return Object.entries(assignments)
+        .filter(([playerName]) => playerName !== excludePlayerName)
+        .map(([playerName, rec]) => ({
+          key: rec.color.name,
+          colorName: rec.color.name,
+          hex: rec.color.hex,
+          text: rec.color.text,
+          playerName
+        }));
+    }
+
+    function renderVotingSection() {
+      if (!roomData) return;
+
+      const isOpen = roomData.votingOpen !== false;
+      const badge = document.getElementById('votingStatusBadge');
+      badge.textContent = isOpen ? '進行中' : '已暫停';
+      badge.className = isOpen
+        ? 'px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700 shrink-0'
+        : 'px-2.5 py-1 rounded-full text-[10px] font-black bg-gray-200 text-gray-600 shrink-0';
+
+      const closedMsg = document.getElementById('votingClosedMsg');
+      const noNameMsg = document.getElementById('votingNoNameMsg');
+      const noOptionsMsg = document.getElementById('votingNoOptionsMsg');
+      const votingArea = document.getElementById('votingArea');
+
+      [closedMsg, noNameMsg, noOptionsMsg, votingArea].forEach(el => el.classList.add('hidden'));
+
+      if (!isOpen) {
+        closedMsg.classList.remove('hidden');
+        return;
+      }
+
+      const voterName = document.getElementById('playerNameInput').value.trim();
+      if (!voterName) {
+        noNameMsg.classList.remove('hidden');
+        return;
+      }
+
+      const options = getGiftVoteOptions(voterName);
+      if (options.length < 2) {
+        noOptionsMsg.classList.remove('hidden');
+        noOptionsMsg.textContent = '至少需要有 2 份其他玩家已抽出嘅禮物先可以投票（唔俾投自己）';
+        return;
+      }
+
+      const allVotes = roomData.worstGiftVotes || {};
+      const savedVotes = Array.isArray(allVotes[voterName]) ? allVotes[voterName] : [];
+
+      if (voterName !== lastVoterNameLoaded) {
+        lastVoterNameLoaded = voterName;
+        selectedVotesDraft = savedVotes.filter(v => options.some(o => o.key === v)).slice(0, 2);
+      } else {
+        selectedVotesDraft = selectedVotesDraft.filter(v => options.some(o => o.key === v)).slice(0, 2);
+      }
+
+      votingArea.classList.remove('hidden');
+      document.getElementById('voteSelectionCount').textContent = `已揀 ${selectedVotesDraft.length} / 2 份`;
+
+      const grid = document.getElementById('voteOptionsGrid');
+      grid.innerHTML = options.map(opt => {
+        const isSelected = selectedVotesDraft.includes(opt.key);
+        return `
+          <button type="button" onclick="toggleVoteOption('${escapeJs(opt.key)}')"
+            class="relative rounded-2xl p-3 border-2 text-center font-black text-sm transition active:scale-95 shadow-sm flex items-center justify-center gap-1.5 ${isSelected ? 'ring-2 ring-wine border-wine scale-[1.02]' : 'border-black/10 opacity-90 hover:opacity-100'}"
+            style="background-color: ${opt.hex}; color: ${opt.text};">
+            ${isSelected ? '<i class="fa-solid fa-circle-check text-xs"></i>' : '<i class="fa-regular fa-circle text-xs opacity-60"></i>'}
+            <span class="truncate">${escapeHtml(opt.colorName)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const submitBtn = document.getElementById('submitVoteBtn');
+      const submitText = document.getElementById('submitVoteBtnText');
+      submitBtn.disabled = selectedVotesDraft.length !== 2;
+      submitText.textContent = savedVotes.length === 2 ? '更新我嘅 2 票' : '提交我嘅 2 票';
+
+      const hint = document.getElementById('mySavedVoteHint');
+      if (savedVotes.length === 2) {
+        hint.classList.remove('hidden');
+        hint.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i><span>你已投：${escapeHtml(savedVotes[0])}、${escapeHtml(savedVotes[1])}（投票結束前可修改）</span>`;
+      } else {
+        hint.classList.add('hidden');
+      }
+    }
+
+    window.toggleVoteOption = function(key) {
+      const voterName = document.getElementById('playerNameInput').value.trim();
+      const myColorName = roomData?.assignments?.[voterName]?.color?.name;
+      if (myColorName && key === myColorName) {
+        showToast('唔俾投自己抽中嘅禮物！', 'error');
+        return;
+      }
+
+      const idx = selectedVotesDraft.indexOf(key);
+      if (idx !== -1) {
+        selectedVotesDraft.splice(idx, 1);
+      } else {
+        if (selectedVotesDraft.length >= 2) {
+          showToast('每人只可以投 2 份最差禮物！先取消一份先', 'error');
+          return;
+        }
+        selectedVotesDraft.push(key);
+      }
+      renderVotingSection();
+    };
+
+    window.submitPlayerVote = async function() {
+      if (!roomData || roomData.votingOpen === false) {
+        showToast('投票已經暫停', 'error');
+        return;
+      }
+      const voterName = document.getElementById('playerNameInput').value.trim();
+      if (!voterName) {
+        showToast('請先輸入你嘅名字！', 'error');
+        return;
+      }
+      const options = getGiftVoteOptions(voterName);
+      const validDraft = selectedVotesDraft.filter(v => options.some(o => o.key === v));
+      if (validDraft.length !== 2) {
+        showToast('唔俾投自己，請揀選足 2 份其他禮物！', 'error');
+        return;
+      }
+
+      const newVotes = {
+        ...(roomData.worstGiftVotes || {}),
+        [voterName]: validDraft
+      };
+      await saveRoomData({ worstGiftVotes: newVotes });
+      showToast('已成功投票！');
+    };
+
+    // =====================================
     // HOST DASHBOARD LOGIC
     // =====================================
     function renderHostView() {
@@ -878,9 +1129,63 @@
       document.getElementById('hostRoomCodeBadge').textContent = currentRoomId;
       document.getElementById('shareUrlInput').value = getShareUrl();
 
+      // Render Worst Gift Voting Results
+      const isVotingOpen = roomData.votingOpen !== false;
+      const toggleBtn = document.getElementById('hostToggleVoteBtn');
+      toggleBtn.textContent = isVotingOpen ? '暫停投票' : '開啟投票';
+      toggleBtn.className = isVotingOpen
+        ? 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-white active:scale-95 transition'
+        : 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-forest text-white active:scale-95 transition';
+
+      const allVotes = roomData.worstGiftVotes || {};
+      const voterNames = Object.keys(allVotes);
+      document.getElementById('hostVoteProgressText').textContent = `已有 ${voterNames.length} 人投票（共 ${voterNames.length * 2} 票）`;
+
+      const counts = {};
+      const options = getGiftVoteOptions('');
+      options.forEach(o => { counts[o.key] = { ...o, votes: 0 }; });
+      Object.entries(allVotes).forEach(([voter, picks]) => {
+        if (!Array.isArray(picks)) return;
+        const voterOwnColor = roomData.assignments?.[voter]?.color?.name;
+        picks.forEach(colorKey => {
+          if (colorKey === voterOwnColor) return;
+          if (counts[colorKey]) counts[colorKey].votes += 1;
+        });
+      });
+
+      const ranked = Object.values(counts).sort((a, b) => b.votes - a.votes);
+      const resultsList = document.getElementById('hostVoteResultsList');
+      if (ranked.length === 0) {
+        resultsList.innerHTML = `<div class="text-center py-4 text-xs text-gray-400">未有已抽出嘅禮物或投票紀錄</div>`;
+      } else {
+        resultsList.innerHTML = ranked.map((item, idx) => {
+          let rankBadge = `<span class="text-[11px] font-bold text-gray-400 w-6 text-center shrink-0">#${idx + 1}</span>`;
+          let rowStyle = 'border-gray-100 bg-cream/40';
+          if (item.votes > 0 && idx === 0) {
+            rankBadge = `<span class="px-1.5 py-0.5 rounded-md bg-wine text-white text-[10px] font-black shrink-0">最伏 #1</span>`;
+            rowStyle = 'border-wine/40 bg-wine/5';
+          } else if (item.votes > 0 && idx === 1) {
+            rankBadge = `<span class="px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black shrink-0">最伏 #2</span>`;
+            rowStyle = 'border-amber-300 bg-amber-50/70';
+          }
+          return `
+            <div class="flex items-center justify-between p-2.5 rounded-2xl border ${rowStyle}">
+              <div class="flex items-center gap-2 min-w-0">
+                ${rankBadge}
+                <span class="px-2.5 py-0.5 rounded-lg text-xs font-black border border-black/10 shrink-0"
+                  style="background-color: ${item.hex}; color: ${item.text};">${escapeHtml(item.colorName)}</span>
+                <span class="text-xs font-bold text-gray-600 truncate">${escapeHtml(item.playerName)}</span>
+              </div>
+              <span class="text-xs font-black text-wine shrink-0 ml-2">${item.votes} 票</span>
+            </div>
+          `;
+        }).join('');
+      }
+
       const players = roomData.players || [];
       const assignments = roomData.assignments || {};
-      const allTrackedNames = [...new Set([...players, ...Object.keys(assignments)])];
+      const reservedColors = roomData.reservedColors || {};
+      const allTrackedNames = [...new Set([...players, ...Object.keys(assignments), ...Object.keys(reservedColors)])];
       const guaranteedSet = new Set(roomData.guaranteedColors || []);
       const assignedCount = allTrackedNames.filter(p => assignments[p]).length;
       document.getElementById('hostProgressText').textContent = `已分配 ${assignedCount} / ${allTrackedNames.length} 人・剩餘 ${(roomData.colorPool || []).length - assignedCount} 種顏色`;
@@ -891,6 +1196,7 @@
       } else {
         masterList.innerHTML = allTrackedNames.map(p => {
           const rec = assignments[p];
+          const reservedName = reservedColors[p];
           if (rec) {
             const pinBadge = rec.pin ? `<span class="text-[10px] text-gray-400 ml-1"><i class="fa-solid fa-key"></i> ${escapeHtml(rec.pin)}</span>` : `<span class="text-[10px] text-gray-400 ml-1">(無密碼)</span>`;
             const isGuaranteed = guaranteedSet.has(rec.color.name);
@@ -908,6 +1214,9 @@
                     style="background-color: ${rec.color.hex}; color: ${rec.color.text};">
                     ${escapeHtml(rec.color.name)}
                   </span>
+                  <button onclick="openAssignColorModal('${escapeJs(p)}')" title="指定／更改顏色" class="w-7 h-7 rounded-lg bg-forest/10 text-forest text-xs flex items-center justify-center active:scale-95 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  </button>
                   <button onclick="hostResetSinglePlayer('${escapeJs(p)}')" title="重設呢位玩家" class="w-7 h-7 rounded-lg bg-wine/10 text-wine text-xs flex items-center justify-center active:scale-95 transition">
                     <i class="fa-solid fa-rotate-left"></i>
                   </button>
@@ -915,10 +1224,18 @@
               </div>
             `;
           } else {
+            const reservedBadge = reservedName
+              ? `<span class="text-[10px] font-black text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-lg">已指定：${escapeHtml(reservedName)}</span>`
+              : `<span class="text-[11px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1 rounded-lg">未抽顏色</span>`;
             return `
               <div class="flex items-center justify-between p-3 rounded-2xl border border-dashed border-gray-200 bg-white">
                 <span class="font-bold text-gray-500 text-sm truncate">${escapeHtml(p)}</span>
-                <span class="text-[11px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1 rounded-lg">未抽顏色</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${reservedBadge}
+                  <button onclick="openAssignColorModal('${escapeJs(p)}')" title="指定顏色" class="w-7 h-7 rounded-lg bg-forest/10 text-forest text-xs flex items-center justify-center active:scale-95 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  </button>
+                </div>
               </div>
             `;
           }
@@ -960,6 +1277,91 @@
         `;
       }).join('');
     }
+
+    window.openAssignColorModal = function(playerName) {
+      if (!roomData) return;
+      assigningPlayerName = playerName;
+      document.getElementById('assignModalPlayerName').textContent = `玩家：${playerName}`;
+
+      const pool = roomData.colorPool || DEFAULT_COLORS;
+      const currentAssignedName = roomData.assignments?.[playerName]?.color?.name;
+      const currentReservedName = roomData.reservedColors?.[playerName];
+      const selectedName = currentAssignedName || currentReservedName || (pool[0]?.name || '');
+
+      const select = document.getElementById('assignColorSelect');
+      select.innerHTML = pool.map(c =>
+        `<option value="${escapeHtml(c.name)}" ${c.name === selectedName ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      ).join('');
+
+      const modal = document.getElementById('assignColorModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeAssignColorModal = function() {
+      assigningPlayerName = '';
+      const modal = document.getElementById('assignColorModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.confirmAssignColorForPlayer = async function() {
+      if (!roomData || !assigningPlayerName) return;
+      const playerName = assigningPlayerName;
+      const chosenColorName = document.getElementById('assignColorSelect').value;
+      const pool = roomData.colorPool || DEFAULT_COLORS;
+      const colorObj = pool.find(c => c.name === chosenColorName);
+      if (!colorObj) return showToast('搵唔到該顏色', 'error');
+
+      const assignments = { ...(roomData.assignments || {}) };
+      const reservedColors = { ...(roomData.reservedColors || {}) };
+      const players = [...new Set([...(roomData.players || []), playerName])];
+
+      if (assignments[playerName]) {
+        assignments[playerName] = {
+          ...assignments[playerName],
+          color: colorObj,
+          assignedAt: Date.now()
+        };
+        delete reservedColors[playerName];
+        await saveRoomData({ players, assignments, reservedColors });
+        showToast(`已將「${playerName}」改為 ${colorObj.name}`);
+      } else {
+        reservedColors[playerName] = colorObj.name;
+        await saveRoomData({ players, reservedColors });
+        showToast(`已指定「${playerName}」抽中 ${colorObj.name}`);
+      }
+      window.closeAssignColorModal();
+    };
+
+    window.clearAssignedColorForPlayer = async function() {
+      if (!roomData || !assigningPlayerName) return;
+      const playerName = assigningPlayerName;
+      const reservedColors = { ...(roomData.reservedColors || {}) };
+      delete reservedColors[playerName];
+      await saveRoomData({ reservedColors });
+      showToast(`已清除「${playerName}」嘅指定顏色`);
+      window.closeAssignColorModal();
+    };
+
+    window.toggleVotingOpen = async function() {
+      if (!roomData) return;
+      const next = roomData.votingOpen === false ? true : false;
+      await saveRoomData({ votingOpen: next });
+      showToast(next ? '已開啟最差禮物投票' : '已暫停投票');
+    };
+
+    window.openResetVotesModal = function() {
+      openConfirmModal(
+        '清空所有投票？',
+        '確定要清除所有玩家嘅「最差勁禮物」投票紀錄嗎？清除後大家可重新投 2 票。',
+        async () => {
+          selectedVotesDraft = [];
+          await saveRoomData({ worstGiftVotes: {} });
+          showToast('已清空所有投票紀錄');
+        }
+      );
+    };
 
     window.unlockHostPanel = function() {
       if (!roomData) return showToast('房間載入中，請稍等', 'error');
@@ -1120,7 +1522,7 @@
               assignedAt: Date.now()
             };
           });
-          await saveRoomData({ players, assignments: newAssignments });
+          await saveRoomData({ players, reservedColors: {}, assignments: newAssignments });
           showToast('已完成所有玩家無重複隨機分配！');
         }
       );
@@ -1179,6 +1581,8 @@
       if (!code) return showToast('請輸入房間編號！', 'error');
       window.closeRoomSwitchModal();
       isHostUnlocked = false;
+      lastVoterNameLoaded = '';
+      selectedVotesDraft = [];
       document.getElementById('loadingBanner').classList.remove('hidden');
       await subscribeToRoom(code);
       showToast(`已進入房間 ${code}`);
@@ -1200,6 +1604,8 @@
       window.closeRoomSwitchModal();
       isHostUnlocked = true;
       currentRole = 'host';
+      lastVoterNameLoaded = '';
+      selectedVotesDraft = [];
       document.getElementById('newRoomTitleInput').value = '';
       document.getElementById('newRoomPinInput').value = '';
       await subscribeToRoom(newCode);
