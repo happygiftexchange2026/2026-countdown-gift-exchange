@@ -428,7 +428,7 @@
                   絕對準確配對指定顏色
                 </label>
               </div>
-              <p class="text-[11px] text-gray-500 mb-2">輸入完整 Initial（可用逗號分隔多個完全相同嘅名單，例如：<span class="font-bold">CW, AL</span>）。參加者輸入嘅名稱必須 <span class="font-bold text-forest">100% 相同</span>（忽略大小楷與前後空格）先會觸發指定顏色。</p>
+              <p class="text-[11px] text-gray-500 mb-2">輸入完整 Initial（可用逗號分隔多個完全相同嘅名單，例如：<span class="font-bold">CW, AL</span>）。參加者輸入嘅名稱必須 <span class="font-bold text-forest">100% 相同</span>（忽略大小楷與前後空格）先會觸發指定顏色，而且<span class="font-bold text-wine">其他人唔會抽中</span>。</p>
 
               <div class="flex flex-col gap-2 mb-3">
                 <input type="text" id="aliasKeywordsInput" placeholder="完整 Initial（例：CW, AL）" class="w-full uppercase rounded-xl border border-gray-200 bg-cream/50 px-3 py-2 text-xs focus:outline-none focus:border-forest">
@@ -705,8 +705,7 @@
       return doc(db, 'white_elephant_rooms', roomId.toUpperCase());
     }
 
-    // 100% Exact Match (case-insensitive & trimmed)
-    function findExactMatchedColor(inputName, fullPool, usedNames) {
+    function findExactMatchedColor(inputName, fullPool, usedNames, blockedForOthersSet = new Set()) {
       const rules = Array.isArray(roomData?.aliasRules) ? roomData.aliasRules : [];
       const exactTarget = normalizeInitial(inputName);
       if (!exactTarget || rules.length === 0) return null;
@@ -715,11 +714,45 @@
         const keywords = Array.isArray(rule.keywords) ? rule.keywords : [];
         const matched = keywords.some(kw => normalizeInitial(kw) === exactTarget);
         if (matched && rule.colorName && !usedNames.has(rule.colorName)) {
+          if (blockedForOthersSet.has(rule.colorName)) continue;
           const colorObj = fullPool.find(c => c.name === rule.colorName);
           if (colorObj) return colorObj;
         }
       }
       return null;
+    }
+
+    function getProtectedColorsMap(targetPlayerName = '') {
+      const normTarget = normalizeInitial(targetPlayerName);
+      const protectedColors = new Set();
+      const assignments = roomData?.assignments || {};
+      const reservedColors = roomData?.reservedColors || {};
+      const aliasRules = Array.isArray(roomData?.aliasRules) ? roomData.aliasRules : [];
+
+      Object.entries(reservedColors).forEach(([owner, colorName]) => {
+        if (!colorName) return;
+        if (normalizeInitial(owner) !== normTarget) {
+          protectedColors.add(colorName);
+        }
+      });
+
+      aliasRules.forEach(rule => {
+        if (!rule?.colorName) return;
+        const keywords = Array.isArray(rule.keywords) ? rule.keywords.map(k => normalizeInitial(k)).filter(Boolean) : [];
+        const isOwner = normTarget && keywords.includes(normTarget);
+        if (!isOwner) {
+          protectedColors.add(rule.colorName);
+        }
+      });
+
+      Object.entries(assignments).forEach(([owner, rec]) => {
+        if (normalizeInitial(owner) === normTarget) return;
+        if (reservedColors[owner] && rec?.color?.name) {
+          protectedColors.add(rec.color.name);
+        }
+      });
+
+      return protectedColors;
     }
 
     async function initApp() {
@@ -929,18 +962,20 @@
 
       const fullPool = roomData.colorPool || DEFAULT_COLORS;
       const usedNames = new Set(Object.values(assignments).map(a => a.color.name));
+      const protectedForOthers = getProtectedColorsMap(name);
 
       const reservedMap = roomData.reservedColors || {};
       const reservedColorName = reservedMap[name];
       const exactReservedObj = reservedColorName ? fullPool.find(c => c.name === reservedColorName) : null;
 
-      const exactRuleObj = !exactReservedObj ? findExactMatchedColor(name, fullPool, usedNames) : null;
+      const exactRuleObj = !exactReservedObj ? findExactMatchedColor(name, fullPool, usedNames, protectedForOthers) : null;
 
-      const pool = fullPool.filter(c => !usedNames.has(c.name));
+      const availablePool = fullPool.filter(c => !usedNames.has(c.name) && !protectedForOthers.has(c.name));
+      const fallbackPool = fullPool.filter(c => !usedNames.has(c.name));
       const forcedColorObj = exactReservedObj || exactRuleObj;
 
-      if (!forcedColorObj && pool.length === 0) {
-        showToast('所有顏色已經抽晒！請通知主持人加色', 'error');
+      if (!forcedColorObj && availablePool.length === 0) {
+        showToast('可供抽中嘅顏色已經分配晒（其他顏色已為指定人保留）', 'error');
         return;
       }
 
@@ -948,9 +983,9 @@
       const updatedPlayers = existingPlayers.includes(name) ? [...existingPlayers] : [...existingPlayers, name];
       const remainingPlayersCount = updatedPlayers.filter(p => !assignments[p]).length;
       const guaranteedSet = new Set(roomData.guaranteedColors || []);
-      const remainingGuaranteed = pool.filter(c => guaranteedSet.has(c.name));
+      const remainingGuaranteed = availablePool.filter(c => guaranteedSet.has(c.name));
 
-      let candidatePool = pool;
+      let candidatePool = availablePool;
       if (remainingGuaranteed.length > 0 && remainingPlayersCount <= remainingGuaranteed.length) {
         candidatePool = remainingGuaranteed;
       }
@@ -960,7 +995,7 @@
 
       const shuffleBox = document.getElementById('pShuffleBox');
       const shuffleName = document.getElementById('pShuffleColorName');
-      const animationPool = pool.length > 0 ? pool : fullPool;
+      const animationPool = availablePool.length > 0 ? availablePool : (fallbackPool.length > 0 ? fallbackPool : fullPool);
       const finalColor = forcedColorObj || candidatePool[Math.floor(Math.random() * candidatePool.length)];
       let ticks = 0;
 
@@ -1304,7 +1339,7 @@
             `;
           } else {
             const reservedBadge = reservedName
-              ? `<span class="text-[10px] font-black text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-lg">已指定：${escapeHtml(reservedName)}</span>`
+              ? `<span class="text-[10px] font-black text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-lg"><i class="fa-solid fa-shield mr-0.5"></i>已鎖定：${escapeHtml(reservedName)}</span>`
               : `<span class="text-[11px] font-bold text-gray-400 bg-gray-100 px-2.5 py-1 rounded-lg">未抽顏色</span>`;
             return `
               <div class="flex items-center justify-between p-3 rounded-2xl border border-dashed border-gray-200 bg-white">
@@ -1340,7 +1375,7 @@
           return `
             <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-forest/10 bg-cream/50">
               <div class="text-xs font-bold text-gray-700 truncate">
-                <i class="fa-solid fa-bullseye text-wine/70 mr-1 text-[10px]"></i>
+                <i class="fa-solid fa-shield text-wine/70 mr-1 text-[10px]"></i>
                 ${escapeHtml((r.keywords || []).join('、'))}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -1370,20 +1405,23 @@
       document.getElementById('hostPlayerInputCount').textContent = `${allTrackedNames.length} 位`;
 
       const usedColorNames = new Set(Object.values(assignments).map(a => a.color.name));
+      const protectedAll = getProtectedColorsMap('');
       const guaranteedList = (roomData.guaranteedColors || []).filter(name => colorPool.some(c => c.name === name));
       document.getElementById('hostColorCount').textContent = colorPool.length;
       document.getElementById('guaranteedCountBadge').textContent = `已選 ${guaranteedList.length} 隻必出 / 已登記 ${allTrackedNames.length} 人`;
       document.getElementById('hostColorChips').innerHTML = colorPool.map(c => {
         const isUsed = usedColorNames.has(c.name);
         const isGuaranteed = guaranteedList.includes(c.name);
+        const isProtected = protectedAll.has(c.name) && !isUsed;
         return `
-          <span class="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-full text-[11px] font-bold border transition ${isGuaranteed ? 'ring-2 ring-amber-400 border-amber-500' : 'border-black/10'} ${isUsed ? 'opacity-50' : ''}"
+          <span class="inline-flex items-center gap-1 pl-2 pr-1.5 py-1 rounded-full text-[11px] font-bold border transition ${isGuaranteed ? 'ring-2 ring-amber-400 border-amber-500' : isProtected ? 'ring-2 ring-wine/60 border-wine' : 'border-black/10'} ${isUsed ? 'opacity-50' : ''}"
             style="background-color: ${c.hex}; color: ${c.text};">
             <button onclick="toggleGuaranteedColor('${escapeJs(c.name)}')" title="${isGuaranteed ? '取消必出' : '設為必出顏色'}"
               class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] active:scale-90 transition ${isGuaranteed ? 'bg-amber-400 text-amber-950 shadow-sm' : 'bg-black/15 hover:bg-black/25'}">
               <i class="fa-${isGuaranteed ? 'solid' : 'regular'} fa-star"></i>
             </button>
             <span class="${isUsed ? 'line-through' : ''}">${escapeHtml(c.name)}</span>
+            ${isProtected ? '<i class="fa-solid fa-shield text-[9px] opacity-80" title="已鎖定俾指定人"></i>' : ''}
             ${!isUsed ? `<button onclick="removeHostColor('${escapeJs(c.name)}')" class="w-3.5 h-3.5 rounded-full bg-black/20 flex items-center justify-center text-[9px] ml-0.5"><i class="fa-solid fa-xmark"></i></button>` : ''}
           </span>
         `;
@@ -1402,7 +1440,7 @@
       const rules = [...(roomData.aliasRules || []), { keywords, colorName }];
       await saveRoomData({ aliasRules: rules });
       document.getElementById('aliasKeywordsInput').value = '';
-      showToast(`已新增準確配對：${keywords.join('、')} → ${colorName}`);
+      showToast(`已新增準確配對並鎖定顏色：${keywords.join('、')} → ${colorName}`);
     };
 
     window.removeAliasRule = async function(idx) {
@@ -1471,7 +1509,7 @@
       } else {
         reservedColors[playerName] = colorObj.name;
         await saveRoomData({ players, reservedColors });
-        showToast(`已指定「${playerName}」抽中 ${colorObj.name}`);
+        showToast(`已指定並鎖定「${playerName}」抽中 ${colorObj.name}`);
       }
       window.closeAssignColorModal();
     };
@@ -1627,21 +1665,15 @@
         : '';
       openConfirmModal(
         '一鍵全部重新洗牌？',
-        `所有現有玩家嘅顏色都會重新隨機分配（100% 不重複）${hintText}，並保留大家原本嘅個人密碼。確定繼續？`,
+        `所有現有玩家嘅顏色都會重新隨機分配（100% 不重複）${hintText}，並保留大家原本嘅個人密碼及指定顏色鎖定。確定繼續？`,
         async () => {
           const assignments = roomData.assignments || {};
-          const players = [...new Set([...(roomData.players || []), ...Object.keys(assignments)])];
+          const reservedColors = roomData.reservedColors || {};
+          const aliasRules = Array.isArray(roomData.aliasRules) ? roomData.aliasRules : [];
+          const players = [...new Set([...(roomData.players || []), ...Object.keys(assignments), ...Object.keys(reservedColors)])];
           const pool = [...(roomData.colorPool || DEFAULT_COLORS)];
           if (pool.length < players.length) {
             return showToast(`顏色唔夠分！有 ${players.length} 人但只得 ${pool.length} 色`, 'error');
-          }
-
-          const guaranteedSet = new Set(roomData.guaranteedColors || []);
-          const guaranteedPool = pool.filter(c => guaranteedSet.has(c.name));
-          const normalPool = pool.filter(c => !guaranteedSet.has(c.name));
-
-          if (guaranteedPool.length > players.length) {
-            return showToast(`必出顏色（${guaranteedPool.length} 隻）多過玩家人數（${players.length} 人）！`, 'error');
           }
 
           const shuffleArr = (arr) => {
@@ -1652,20 +1684,51 @@
             return arr;
           };
 
-          shuffleArr(normalPool);
-          const neededNormalCount = players.length - guaranteedPool.length;
-          const finalColors = shuffleArr([...guaranteedPool, ...normalPool.slice(0, neededNormalCount)]);
-
+          const usedColorNames = new Set();
           const newAssignments = {};
-          players.forEach((p, idx) => {
-            newAssignments[p] = {
-              color: finalColors[idx],
-              pin: assignments[p]?.pin || '',
-              assignedAt: Date.now()
-            };
+          const unassignedPlayers = [];
+
+          players.forEach(p => {
+            const normP = normalizeInitial(p);
+            const reservedColorName = reservedColors[p];
+            const ruleMatched = aliasRules.find(r => (r.keywords || []).some(k => normalizeInitial(k) === normP));
+            const forcedName = reservedColorName || ruleMatched?.colorName;
+            const forcedObj = forcedName ? pool.find(c => c.name === forcedName && !usedColorNames.has(c.name)) : null;
+
+            if (forcedObj) {
+              usedColorNames.add(forcedObj.name);
+              newAssignments[p] = {
+                color: forcedObj,
+                pin: assignments[p]?.pin || '',
+                assignedAt: Date.now()
+              };
+            } else {
+              unassignedPlayers.push(p);
+            }
           });
-          await saveRoomData({ players, reservedColors: {}, assignments: newAssignments });
-          showToast('已完成所有玩家無重複隨機分配！');
+
+          const protectedColorsAll = getProtectedColorsMap('');
+          const guaranteedSet = new Set(roomData.guaranteedColors || []);
+          const remainingPool = pool.filter(c => !usedColorNames.has(c.name));
+          const safePool = remainingPool.filter(c => !protectedColorsAll.has(c.name));
+          const poolForRandom = safePool.length >= unassignedPlayers.length ? safePool : remainingPool;
+
+          const guaranteedPool = shuffleArr(poolForRandom.filter(c => guaranteedSet.has(c.name)));
+          const normalPool = shuffleArr(poolForRandom.filter(c => !guaranteedSet.has(c.name)));
+          const finalColors = shuffleArr([...guaranteedPool, ...normalPool]).slice(0, unassignedPlayers.length);
+
+          unassignedPlayers.forEach((p, idx) => {
+            if (finalColors[idx]) {
+              newAssignments[p] = {
+                color: finalColors[idx],
+                pin: assignments[p]?.pin || '',
+                assignedAt: Date.now()
+              };
+            }
+          });
+
+          await saveRoomData({ players, assignments: newAssignments });
+          showToast('已完成洗牌分配，並保留指定顏色鎖定！');
         }
       );
     };
