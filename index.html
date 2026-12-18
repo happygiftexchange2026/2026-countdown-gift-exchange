@@ -404,7 +404,7 @@
           </div>
         </div>
 
-        <!-- Host Settings (Event Title, PIN, Alias Rules, Players, Colors) -->
+        <!-- Host Settings (Event Title, PIN, Exact Rules, Players, Colors) -->
         <div class="bg-white rounded-3xl shadow-sm border border-forest/10 overflow-hidden">
           <button onclick="toggleHostSettings()" class="w-full px-5 py-3.5 flex items-center justify-between text-left active:bg-cream/60 transition">
             <div class="flex items-center gap-2.5">
@@ -412,26 +412,26 @@
                 <i class="fa-solid fa-sliders text-sm"></i>
               </div>
               <div>
-                <div class="text-sm font-bold text-forest">活動設定（別名指定／名單／顏色池／密碼）</div>
-                <div class="text-[11px] text-gray-500">管理模糊配對指定顏色、名單及主持人密碼</div>
+                <div class="text-sm font-bold text-forest">活動設定（準確配對／名單／顏色池／密碼）</div>
+                <div class="text-[11px] text-gray-500">管理絕對準確配對指定顏色、名單及主持人密碼</div>
               </div>
             </div>
             <i id="hostSettingsChevron" class="fa-solid fa-chevron-down text-gray-400 transition-transform duration-300"></i>
           </button>
 
           <div id="hostSettingsBody" class="hidden border-t border-gray-100 px-5 pb-5 pt-4 space-y-5">
-            <!-- Fuzzy Match / Alias Rules -->
+            <!-- Exact Match Rules -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
                 <label class="text-xs font-bold text-forest flex items-center gap-1.5">
-                  <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>
-                  模糊配對／多組別名指定顏色
+                  <i class="fa-solid fa-bullseye text-wine"></i>
+                  絕對準確配對指定顏色
                 </label>
               </div>
-              <p class="text-[11px] text-gray-500 mb-2">輸入關鍵字（可用逗號分隔多組，例如：<span class="font-bold">MING, 小明, CM</span>），只要玩家輸入嘅 Initial 包含任何一個字（忽略大細楷），就會自動抽中你指定嗰隻色。</p>
+              <p class="text-[11px] text-gray-500 mb-2">輸入完整 Initial（可用逗號分隔多個完全相同嘅名單，例如：<span class="font-bold">CW, AL</span>）。參加者輸入嘅名稱必須 <span class="font-bold text-forest">100% 相同</span>（忽略大小楷與前後空格）先會觸發指定顏色。</p>
 
               <div class="flex flex-col gap-2 mb-3">
-                <input type="text" id="aliasKeywordsInput" placeholder="別名關鍵字（例：MING, 小明, CM）" class="w-full rounded-xl border border-gray-200 bg-cream/50 px-3 py-2 text-xs focus:outline-none focus:border-forest">
+                <input type="text" id="aliasKeywordsInput" placeholder="完整 Initial（例：CW, AL）" class="w-full uppercase rounded-xl border border-gray-200 bg-cream/50 px-3 py-2 text-xs focus:outline-none focus:border-forest">
                 <div class="flex gap-2">
                   <select id="aliasColorSelect" class="flex-1 rounded-xl border border-gray-200 bg-cream/50 px-3 py-2 text-xs font-bold text-forest focus:outline-none focus:border-forest"></select>
                   <button onclick="addAliasRule()" class="bg-forest text-white px-4 py-2 rounded-xl text-xs font-bold active:scale-95 transition shrink-0">新增規則</button>
@@ -705,17 +705,15 @@
       return doc(db, 'white_elephant_rooms', roomId.toUpperCase());
     }
 
-    function findAliasMatchedColor(inputName, fullPool, usedNames) {
+    // 100% Exact Match (case-insensitive & trimmed)
+    function findExactMatchedColor(inputName, fullPool, usedNames) {
       const rules = Array.isArray(roomData?.aliasRules) ? roomData.aliasRules : [];
-      const normalized = normalizeInitial(inputName).toLowerCase();
-      if (!normalized || rules.length === 0) return null;
+      const exactTarget = normalizeInitial(inputName);
+      if (!exactTarget || rules.length === 0) return null;
 
       for (const rule of rules) {
         const keywords = Array.isArray(rule.keywords) ? rule.keywords : [];
-        const matched = keywords.some(kw => {
-          const cleanKw = String(kw || '').trim().toLowerCase();
-          return cleanKw.length > 0 && normalized.includes(cleanKw);
-        });
+        const matched = keywords.some(kw => normalizeInitial(kw) === exactTarget);
         if (matched && rule.colorName && !usedNames.has(rule.colorName)) {
           const colorObj = fullPool.find(c => c.name === rule.colorName);
           if (colorObj) return colorObj;
@@ -936,10 +934,10 @@
       const reservedColorName = reservedMap[name];
       const exactReservedObj = reservedColorName ? fullPool.find(c => c.name === reservedColorName) : null;
 
-      const aliasMatchedObj = !exactReservedObj ? findAliasMatchedColor(name, fullPool, usedNames) : null;
+      const exactRuleObj = !exactReservedObj ? findExactMatchedColor(name, fullPool, usedNames) : null;
 
       const pool = fullPool.filter(c => !usedNames.has(c.name));
-      const forcedColorObj = exactReservedObj || aliasMatchedObj;
+      const forcedColorObj = exactReservedObj || exactRuleObj;
 
       if (!forcedColorObj && pool.length === 0) {
         showToast('所有顏色已經抽晒！請通知主持人加色', 'error');
@@ -1335,14 +1333,14 @@
       const aliasRules = Array.isArray(roomData.aliasRules) ? roomData.aliasRules : [];
       const aliasList = document.getElementById('aliasRulesList');
       if (aliasRules.length === 0) {
-        aliasList.innerHTML = `<div class="text-[11px] text-gray-400 bg-cream/40 rounded-xl px-3 py-2">暫未設定別名規則</div>`;
+        aliasList.innerHTML = `<div class="text-[11px] text-gray-400 bg-cream/40 rounded-xl px-3 py-2">暫未設定準確配對規則</div>`;
       } else {
         aliasList.innerHTML = aliasRules.map((r, idx) => {
           const cObj = colorPool.find(c => c.name === r.colorName) || { hex: '#1F4E3D', text: '#FFFFFF' };
           return `
             <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-forest/10 bg-cream/50">
               <div class="text-xs font-bold text-gray-700 truncate">
-                <i class="fa-solid fa-magnifying-glass text-forest/60 mr-1 text-[10px]"></i>
+                <i class="fa-solid fa-bullseye text-wine/70 mr-1 text-[10px]"></i>
                 ${escapeHtml((r.keywords || []).join('、'))}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -1398,13 +1396,13 @@
       const keywords = [...new Set(rawKw.split(/[,，、\n]/).map(s => normalizeInitial(s)).filter(Boolean))];
       const colorName = document.getElementById('aliasColorSelect').value;
 
-      if (keywords.length === 0) return showToast('請輸入至少一個別名關鍵字！', 'error');
+      if (keywords.length === 0) return showToast('請輸入至少一個完整 Initial！', 'error');
       if (!colorName) return showToast('請揀選指定顏色！', 'error');
 
       const rules = [...(roomData.aliasRules || []), { keywords, colorName }];
       await saveRoomData({ aliasRules: rules });
       document.getElementById('aliasKeywordsInput').value = '';
-      showToast(`已新增別名規則：${keywords.join('、')} → ${colorName}`);
+      showToast(`已新增準確配對：${keywords.join('、')} → ${colorName}`);
     };
 
     window.removeAliasRule = async function(idx) {
@@ -1412,7 +1410,7 @@
       const rules = [...(roomData.aliasRules || [])];
       rules.splice(idx, 1);
       await saveRoomData({ aliasRules: rules });
-      showToast('已刪除該別名規則');
+      showToast('已刪除該準確配對規則');
     };
 
     window.toggleVotingVisible = async function() {
