@@ -146,7 +146,13 @@
         <!-- Step 1: Enter Initial -->
         <label for="playerNameInput" class="block text-xs font-bold text-sage uppercase tracking-wider mb-1.5">第一步：請輸入你的Initial</label>
         <div class="relative mb-4">
-          <input type="text" id="playerNameInput" maxlength="24" oninput="onPlayerNameInputChange()" placeholder="例如：CW / AL"
+          <input type="text" id="playerNameInput" maxlength="24"
+            autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"
+            oninput="onPlayerNameInputChange()"
+            oncompositionstart="window.__isComposingInitial = true"
+            oncompositionend="window.__isComposingInitial = false; onPlayerNameInputChange()"
+            onblur="finalizePlayerNameInput()"
+            placeholder="例如：CW / AL"
             class="w-full uppercase font-black text-base text-forest bg-cream border-2 border-forest/20 rounded-2xl px-4 py-3 pr-10 focus:outline-none focus:border-forest">
           <button type="button" onclick="clearPlayerNameInput()" title="清除 Initial"
             class="w-7 h-7 rounded-full bg-forest/10 text-forest/70 hover:bg-forest/20 flex items-center justify-center text-xs absolute right-3 top-1/2 -translate-y-1/2 transition">
@@ -682,6 +688,8 @@
     let autoHideTimer = null;
     let autoHideRemaining = AUTO_HIDE_SECONDS;
 
+    window.__isComposingInitial = false;
+
     function normalizeInitial(val) {
       return String(val || '').trim().toUpperCase();
     }
@@ -1039,19 +1047,27 @@
     window.clearPlayerNameInput = function() {
       clearAutoHideTimer();
       activeRevealedColor = null;
+      window.__isComposingInitial = false;
       document.getElementById('playerNameInput').value = '';
       lastVoterNameLoaded = '';
       selectedVotesDraft = [];
       window.onPlayerNameInputChange(false);
     };
 
+    window.finalizePlayerNameInput = function() {
+      const inputEl = document.getElementById('playerNameInput');
+      if (!inputEl) return;
+      const normalized = normalizeInitial(inputEl.value);
+      if (inputEl.value !== normalized) {
+        inputEl.value = normalized;
+      }
+      window.onPlayerNameInputChange(true);
+    };
+
     window.onPlayerNameInputChange = function(keepPinInputs = false) {
-      if (!roomData) return;
+      if (!roomData || window.__isComposingInitial) return;
       const inputEl = document.getElementById('playerNameInput');
       const name = normalizeInitial(inputEl.value);
-      if (inputEl.value !== name) {
-        inputEl.value = name;
-      }
 
       if (!keepPinInputs) {
         clearAutoHideTimer();
